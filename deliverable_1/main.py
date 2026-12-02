@@ -1,6 +1,7 @@
 from build_packets import simulate_audio_packets
-from input_module import receive_audio
+from input_module import AudioInput
 from settings import SAMPLE_FREQUENCY, MAX_CHUNK_DURATION
+
 
 from queue import Queue
 import matplotlib.pyplot as plt
@@ -16,14 +17,21 @@ def main(plot_chunks=False):
     # simulate the incoming audio packets
     packets = simulate_audio_packets(plot=True)     # packets is a list of byte objects, each representing 10ms of audio data
 
+    # instantiate the AudioInput class with the preprocessing queue
+    audio_input = AudioInput(preprocessing_queue)
+
     # loop through the packets and feed them to the receive_audio function
     for packet in packets:
-        receive_audio(packet, audio_buffer, preprocessing_queue)      
+        audio_input.receive_audio(packet)  # this will fill the buffer and send full chunks to the preprocessing queue
+
+    ## END OF AUDIO INPUT MODULE ---------------------------------------------------------------------------------------------------
+    ## Final output should be a list of audio chunks in the preprocessing queue 
+    ## Rest of code is for visualisation and testing purposes only, not part of the audio input module
 
     audio_chunks = []  # list to hold the audio chunks for visualisation
 
     while not preprocessing_queue.empty():
-        audio_chunks.append(preprocessing_queue.get())
+        audio_chunks.append(preprocessing_queue.get())      # blocking function for multithreading 
     
     # for visualisation
     if (plot_chunks == True): 
@@ -52,4 +60,4 @@ def main(plot_chunks=False):
 
 
 if __name__ == "__main__":
-    main(plot_chunks=False)
+    main(plot_chunks=True)
