@@ -1,0 +1,47 @@
+# Script: tcp_server.py
+
+import socket
+import sys 
+
+# ------------------------- setting up the socket -----------------------------------------
+host = ""
+port = 5000
+def setup_server(): 
+    server_socket = socket.socket()
+    server_socket.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1) #avoid reuse error msg
+
+    try:
+        server_socket.bind((host, port))
+    except socket.error as msg:
+        print("Bind failed", msg[0], msg[1])
+        sys.exit
+
+    return server_socket
+
+# ----------------------- waiting for a client to connect --------------------------------
+def advertise_server(server_socket): 
+    print ("Server started. Waiting for connection...")
+    server_socket.listen()  # blocking function? 
+
+    # ----------------------- client has connected -------------------------------------------
+    client_socket, addr = server_socket.accept()
+    print ("Connection from: ", addr)
+    return client_socket, addr
+
+
+# Setup the server and start advertising for clients 
+server_socket = setup_server()
+client_socket, addr = advertise_server(server_socket)
+
+# Once client has been connected, wait for messages 
+while True:
+    # data is in bytes format, use decode() to transform it into a string
+    data = client_socket.recv(1024)
+    if not data:
+        break
+    value = data.decode()
+    print("Received:", value, len(data), "bytes")
+
+print ("Disconnected. Exiting.")
+
+
