@@ -1,47 +1,69 @@
 # Script: tcp_server.py
 
 import socket
-import sys 
 
 # ------------------------- setting up the socket -----------------------------------------
-host = ""
+host = ''
 port = 5000
+
+data_queue = []
+
 def setup_server(): 
-    server_socket = socket.socket()
-    server_socket.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1) #avoid reuse error msg
+    s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)   # setup for internet communication + TCP 
+    s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1) # avoid reuse error msg
+    print("Socket created.")
 
     try:
-        server_socket.bind((host, port))
+        s.bind((host, port))
     except socket.error as msg:
         print("Bind failed", msg[0], msg[1])
-        sys.exit
 
+    print("Socket bind complete.")
     return server_socket
 
-# ----------------------- waiting for a client to connect --------------------------------
+# ----------------------- server starts listening for a client  ---------------------------
 def advertise_server(server_socket): 
-    print ("Server started. Waiting for connection...")
-    server_socket.listen()  # blocking function? 
+    print("Server started. Waiting for connection...")
+    server_socket.listen(1)  # allows only one client to connect 
 
-    # ----------------------- client has connected -------------------------------------------
+    # client has connected
     client_socket, addr = server_socket.accept()
     print ("Connection from: ", addr)
     return client_socket, addr
 
+# ------------------------ handle data transfer -------------------------------------------
+def data_transfer(client, data_queue): 
+    data_count = 0
+
+    while data_count < 4: 
+        # receive the data from the client 
+        data = client.recv(1024)    # specify the max number of bytes per transfer
+        data = data.decode()    
+
+        # function to store the data (in the queue)
+        data_queue.append(data)
+        data_count += 1
+
+    # verify the recordings have been stored
+    print("Number of recordings collected and stored: ", len(data_queue))
+
+    # close the connection with the client 
+    client.send("TERMINATE")
+    client.close()
+    print("Client has disconnected.")
+
+
 
 # Setup the server and start advertising for clients 
 server_socket = setup_server()
-client_socket, addr = advertise_server(server_socket)
 
 # Once client has been connected, wait for messages 
 while True:
-    # data is in bytes format, use decode() to transform it into a string
-    data = client_socket.recv(1024)
-    if not data:
+    try: 
+        client_socket, addr = advertise_server(server_socket)
+        data_transfer(client_socket, data_queue)
+    except: 
         break
-    value = data.decode()
-    print("Received:", value, len(data), "bytes")
 
-print ("Disconnected. Exiting.")
 
 

@@ -21,5 +21,11 @@ client_socket = connect_to_server()
 
 # Wait for user input and transmit messages 
 while True:
-    message = input("->")
-    client_socket.send(message.encode())  #convert to bytes then send
+    message = input("Enter message: ")
+    client_socket.send(message.encode())  # convert to bytes then send
+
+    reply = client_socket.recv(1024).decode()
+    if reply == 'Transfer complete': 
+        print(reply)
+        break
+
