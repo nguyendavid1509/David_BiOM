@@ -21,6 +21,7 @@ client_socket = connect_to_server()
 
 # Wait for user input and transmit messages 
 while True:
+    # replace with audio packet transmission 
     message = input("Enter message: ")
     client_socket.sendall(message.encode())  # convert to bytes then send
 

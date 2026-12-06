@@ -6,6 +6,10 @@ import socket
 host = ''
 port = 5000
 
+RECORDING_PERIOD = 2 * 60 * 60      # 2-hour recording window 
+TRANSMISSION_FREQUENCY = 30 * 60    # transmit every 30 minutes
+N_TRANSMISSIONS = RECORDING_PERIOD / TRANSMISSION_FREQUENCY
+
 data_queue = []
 
 def setup_server(): 
@@ -35,7 +39,7 @@ def advertise_server(server_socket):
 def data_transfer(client, data_queue): 
     data_count = 0
 
-    while data_count < 4: 
+    while data_count < N_TRANSMISSIONS: 
         print("Data count: ", data_count)
         # receive the data from the client 
         data = client.recv(1024)    # specify the max number of bytes per transfer
@@ -46,7 +50,8 @@ def data_transfer(client, data_queue):
         data_count += 1
         print("Received: ", data)
 
-        if data_count == 4: 
+        # Send acknowledgement or termination byte 
+        if data_count == N_TRANSMISSIONS: 
             client.sendall("TERMINATE".encode())
         else: 
             client.sendall("Message received".encode())            
