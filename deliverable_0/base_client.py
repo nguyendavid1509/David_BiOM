@@ -26,7 +26,7 @@ while True:
 
     # Termination sequence 
     reply = client_socket.recv(1024).decode()
+    print("Server response: ", reply)
     if reply == "TERMINATE": 
-        print(reply)
         break
 

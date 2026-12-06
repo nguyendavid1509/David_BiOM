@@ -36,6 +36,7 @@ def data_transfer(client, data_queue):
     data_count = 0
 
     while data_count < 4: 
+        print("Data count: ", data_count)
         # receive the data from the client 
         data = client.recv(1024)    # specify the max number of bytes per transfer
         data = data.decode()    
@@ -44,6 +45,8 @@ def data_transfer(client, data_queue):
         data_queue.append(data)
         data_count += 1
         print("Received: ", data)
+
+        client.sendall("Message received".encode())
 
     # verify the recordings have been stored
     print("Number of recordings collected and stored: ", len(data_queue))
