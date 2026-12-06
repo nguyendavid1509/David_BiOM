@@ -52,7 +52,7 @@ def data_transfer(client, data_queue):
     print("Number of recordings collected and stored: ", len(data_queue))
 
     # close the connection with the client 
-    client.sendall("TERMINATE")
+    client.sendall("TERMINATE".encode())
     client.close()
     print("Client has disconnected.")
 
