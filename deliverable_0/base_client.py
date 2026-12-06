@@ -22,10 +22,11 @@ client_socket = connect_to_server()
 # Wait for user input and transmit messages 
 while True:
     message = input("Enter message: ")
-    client_socket.send(message.encode())  # convert to bytes then send
+    client_socket.sendall(message.encode())  # convert to bytes then send
 
+    # Termination sequence 
     reply = client_socket.recv(1024).decode()
-    if reply == 'Transfer complete': 
+    if reply == "TERMINATE": 
         print(reply)
         break
 

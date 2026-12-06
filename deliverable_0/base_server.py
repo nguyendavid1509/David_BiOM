@@ -43,12 +43,13 @@ def data_transfer(client, data_queue):
         # function to store the data (in the queue)
         data_queue.append(data)
         data_count += 1
+        print("Received: ", data)
 
     # verify the recordings have been stored
     print("Number of recordings collected and stored: ", len(data_queue))
 
     # close the connection with the client 
-    client.send("TERMINATE")
+    client.sendall("TERMINATE")
     client.close()
     print("Client has disconnected.")
 
@@ -62,8 +63,8 @@ while True:
     try: 
         client_socket, addr = advertise_server(server_socket)
         data_transfer(client_socket, data_queue)
-    except: 
-        break
+    except Exception as e: 
+        print("Server error: ", e)
 
 
 
