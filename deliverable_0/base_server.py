@@ -46,13 +46,16 @@ def data_transfer(client, data_queue):
         data_count += 1
         print("Received: ", data)
 
-        client.sendall("Message received".encode())
+        if data_count == 4: 
+            client.sendall("TERMINATE".encode())
+        else: 
+            client.sendall("Message: ", data)            
 
     # verify the recordings have been stored
     print("Number of recordings collected and stored: ", len(data_queue))
+    print(data_queue)
 
     # close the connection with the client 
-    client.sendall("TERMINATE".encode())
     client.close()
     print("Client has disconnected.")
 
