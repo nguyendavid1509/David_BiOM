@@ -19,7 +19,7 @@ def setup_server():
         print("Bind failed", msg[0], msg[1])
 
     print("Socket bind complete.")
-    return server_socket
+    return s
 
 # ----------------------- server starts listening for a client  ---------------------------
 def advertise_server(server_socket): 
