@@ -4,6 +4,7 @@ import socket
 
 
 HOST = '192.168.0.3' # david_nguyen Pi 4 IP 
+# HOST = '10.152.189.156' 
 PORT = 5000
 
 # ------------------------- connecting the client to the server -----------------------------------------
