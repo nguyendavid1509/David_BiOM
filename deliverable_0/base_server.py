@@ -2,7 +2,7 @@
 
 import socket
 import struct 
-from settings import PORT, HEADER_FORMAT, HEADER_SIZE, SERVER_PORT
+from settings import HEADER_FORMAT, HEADER_SIZE, SERVER_PORT
 # ------------------------- setting up the socket -----------------------------------------
 host = ''
 
@@ -47,7 +47,6 @@ def receive_header(tcp_connection):
     total_bytes, num_packets = struct.unpack(HEADER_FORMAT, header)
 
     message = f"Received header: Total bytes = {total_bytes}, Number of packets = {num_packets}"
-
     tcp_connection.sendall(message.encode())
     tcp_connection.close()
     print("Server has disconnected from the client.")
