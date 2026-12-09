@@ -28,9 +28,6 @@ def send_header(tcp_connection, total_bytes, num_packets):
     
     tcp_connection.sendall(header)
 
-    # wait for acknowledgement from the server
-    ack = tcp_connection.recv(1024).decode()
-    print("Server response: ", ack)
 
 
 
@@ -76,7 +73,7 @@ while True:
 
     # Termination sequence 
     reply = tcp_conn.recv(1024).decode()
-    # print("Server response: ", reply)
-    # if reply == "TERMINATE": 
-    #     break
+    print("Server response: ", reply)
+    if reply == "header received": 
+        break
 

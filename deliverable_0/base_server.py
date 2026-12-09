@@ -47,7 +47,9 @@ def receive_header(tcp_connection):
     total_bytes, num_packets = struct.unpack(HEADER_FORMAT, header)
 
     message = f"Received header: Total bytes = {total_bytes}, Number of packets = {num_packets}"
-    tcp_connection.sendall(message.encode())
+    print(message) 
+    
+    tcp_connection.sendall("header received".encode())
     tcp_connection.close()
     print("Server has disconnected from the client.")
 
