@@ -1,14 +1,18 @@
 # Script: tcp_server.py
 
 import socket
-
+import struct 
+from settings import PORT, HEADER_FORMAT, HEADER_SIZE, SERVER_PORT
 # ------------------------- setting up the socket -----------------------------------------
 host = ''
-port = 5000
 
 RECORDING_PERIOD = 2 * 60 * 60      # 2-hour recording window 
 TRANSMISSION_FREQUENCY = 30 * 60    # transmit every 30 minutes
 N_TRANSMISSIONS = RECORDING_PERIOD / TRANSMISSION_FREQUENCY
+
+
+
+
 
 data_queue = []
 
@@ -18,7 +22,7 @@ def setup_server():
     print("Socket created.")
 
     try:
-        server.bind((host, port))
+        server.bind((host, SERVER_PORT))  # bind the socket to the host and port
     except socket.error as msg:
         print("Bind failed", msg[0], msg[1])
 
@@ -37,35 +41,51 @@ def advertise_server(server):
     print ("Connection from: ", addr)
     return client_conn, addr
 
-# ------------------------ handle data transfer -------------------------------------------
-def data_transfer_to_client(tcp_connection, data_queue): 
-    data_count = 0
+# try to receive the header from the client and send acknowledgement
+def receive_header(tcp_connection):
+    header = tcp_connection.recv(8)  # receive the header (8 bytes)
+    total_bytes, num_packets = struct.unpack(HEADER_FORMAT, header)
 
-    while data_count < N_TRANSMISSIONS: 
-        print("Data count: ", data_count)
-        
-        # receive data from the client 
-        data = tcp_connection.recv(1024)    # specify the max number of bytes per transfer
-        data = data.decode()    
+    message = f"Received header: Total bytes = {total_bytes}, Number of packets = {num_packets}"
 
-        # function to store the data (in the queue)
-        data_queue.append(data)
-        data_count += 1
-        print("Received: ", data)
-
-        # Send acknowledgement or termination byte 
-        if data_count == N_TRANSMISSIONS: 
-            tcp_connection.sendall("TERMINATE".encode())
-        else: 
-            tcp_connection.sendall("Message received".encode())            
-
-    # verify the recordings have been stored
-    print("Number of recordings collected and stored: ", len(data_queue))
-    print(data_queue)
-
-    # close the connection with the client 
+    tcp_connection.sendall(message.encode())
     tcp_connection.close()
-    print("Client has disconnected.")
+    print("Server has disconnected from the client.")
+
+
+
+
+# # ------------------------ handle data transfer -------------------------------------------
+# def data_transfer_to_client(tcp_connection, data_queue): 
+#     data_count = 0
+
+#     # client needs to send a request to terminate the server connection after all data has been sent
+#     # to be included in the header of the data transfer function
+
+#     while data_count < N_TRANSMISSIONS: 
+#         print("Data count: ", data_count)
+        
+#         # receive data from the client 
+#         data = tcp_connection.recv(1024)    # can specify the max number of bytes per transfer  
+
+#         # function to store the data (in the queue)
+#         data_queue.append(data)
+#         data_count += 1
+#         print("Received: ", data)
+
+#         # Send acknowledgement or termination byte 
+#         if data_count == N_TRANSMISSIONS: 
+#             tcp_connection.sendall("TERMINATE".encode())
+#         else: 
+#             tcp_connection.sendall("Message received".encode())            
+
+#     # verify the recordings have been stored
+#     print("Number of recordings collected and stored: ", len(data_queue))
+#     print(data_queue)
+
+#     # close the connection with the client 
+#     tcp_connection.close()
+#     print("Client has disconnected.")
 
 
 
@@ -76,9 +96,8 @@ server_socket = setup_server()
 while True:
     try: 
         client_socket, addr = advertise_server(server_socket)
-        data_transfer_to_client(client_socket, data_queue)
+        receive_header(client_socket)
+
+        # data_transfer_to_client(client_socket, data_queue)
     except Exception as e: 
         print("Server error: ", e)
-
-
-
