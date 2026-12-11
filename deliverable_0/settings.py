@@ -5,8 +5,8 @@ MAX_PACKET_SIZE = 1024
 
 
 # Server IP and Port ----------------------------------------------------------------------------------
-# SERVER_IP = '192.168.0.3' # david_nguyen Pi 4 IP 
-SERVER_IP = '10.152.189.156' 
+SERVER_IP = '192.168.0.3' # david_nguyen Pi 4 IP 
+# SERVER_IP = '10.152.189.156' 
 SERVER_PORT = 5000
 
 
