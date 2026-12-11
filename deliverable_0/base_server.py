@@ -2,20 +2,22 @@
 
 import socket
 import struct 
-from settings import HEADER_FORMAT, HEADER_SIZE, SERVER_PORT
+
+from settings import (
+    MAX_PACKET_SIZE, 
+    RECORDING_HEADER_FORMAT, 
+    RECORDING_HEADER_SIZE, 
+    PACKET_HEADER_FORMAT, 
+    PACKET_HEADER_SIZE, 
+    SERVER_IP, 
+    SERVER_PORT
+)
 # ------------------------- setting up the socket -----------------------------------------
-host = ''
-
-RECORDING_PERIOD = 2 * 60 * 60      # 2-hour recording window 
-TRANSMISSION_FREQUENCY = 30 * 60    # transmit every 30 minutes
-N_TRANSMISSIONS = RECORDING_PERIOD / TRANSMISSION_FREQUENCY
+host = ''       # can be set empty to listen to any client 
 
 
 
-
-
-data_queue = []
-
+# Function: setup server and bind to the port ----------------------------------------------
 def setup_server(): 
     server = socket.socket(socket.AF_INET, socket.SOCK_STREAM)   # setup for internet communication + TCP 
     server.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1) # avoid reuse error msg
@@ -25,11 +27,14 @@ def setup_server():
         server.bind((host, SERVER_PORT))  # bind the socket to the host and port
     except socket.error as msg:
         print("Bind failed", msg[0], msg[1])
+        raise
 
     print("Socket bind complete.")
     return server
 
-# ----------------------- server starts listening for a client  ---------------------------
+
+
+# Function: server starts listening for a client ------------------------------------
 # input: server that has been setup and bound to the WiFi connection
 # output: access to the connected client (main TCP connection)   
 def advertise_server(server): 
@@ -41,64 +46,145 @@ def advertise_server(server):
     print ("Connection from: ", addr)
     return client_conn, addr
 
-# try to receive the header from the client and send acknowledgement
-def receive_header(tcp_connection):
-    header = tcp_connection.recv(8)  # receive the header (8 bytes)
-    total_bytes, num_packets = struct.unpack(HEADER_FORMAT, header)
-
-    message = f"Received header: Total bytes = {total_bytes}, Number of packets = {num_packets}"
-    print(message) 
-    
-    tcp_connection.sendall("header received".encode())
-    tcp_connection.close()
-    print("Server has disconnected from the client.")
 
 
+# Function: ensures that the socket receives a complete payload/header ---------------------
+def receive_exact(tcp_connection, num_bytes): 
+    data = bytearray()
+
+    while len(data) < num_bytes: 
+        chunk = tcp_connection.recv(num_bytes - len(data))
+
+        if not chunk: 
+            raise ConnectionError("Error: connection closed suddenly")
+
+        data.extend(chunk)
+
+    return bytes(data)
 
 
-# # ------------------------ handle data transfer -------------------------------------------
-# def data_transfer_to_client(tcp_connection, data_queue): 
-#     data_count = 0
 
-#     # client needs to send a request to terminate the server connection after all data has been sent
-#     # to be included in the header of the data transfer function
+# Function: receive messages from the client (for acknowledgement) -------------------------------------
+def receive_message(tcp_connection):
+    message = b''
 
-#     while data_count < N_TRANSMISSIONS: 
-#         print("Data count: ", data_count)
+    while not message.endswith(b'\n'): 
+        chunk = tcp_connection.recv(1)
+
+        if not chunk: 
+            raise ConnectionError("Error: Header not acknowledged, server disconnected") 
         
-#         # receive data from the client 
-#         data = tcp_connection.recv(1024)    # can specify the max number of bytes per transfer  
+        message += chunk 
 
-#         # function to store the data (in the queue)
-#         data_queue.append(data)
-#         data_count += 1
-#         print("Received: ", data)
-
-#         # Send acknowledgement or termination byte 
-#         if data_count == N_TRANSMISSIONS: 
-#             tcp_connection.sendall("TERMINATE".encode())
-#         else: 
-#             tcp_connection.sendall("Message received".encode())            
-
-#     # verify the recordings have been stored
-#     print("Number of recordings collected and stored: ", len(data_queue))
-#     print(data_queue)
-
-#     # close the connection with the client 
-#     tcp_connection.close()
-#     print("Client has disconnected.")
+    return message.decode().strip()
 
 
 
-# Setup the server and start advertising for clients 
-server_socket = setup_server()
+# Function: try to receive the header from the client and send acknowledgement -----------------------------
+def receive_recording_header(tcp_connection):
+    header = receive_exact(tcp_connection, RECORDING_HEADER_SIZE)  
+    recording_ID, total_bytes, num_packets = struct.unpack(RECORDING_HEADER_FORMAT, header)
 
-# Once client has been connected, wait for messages 
-while True:
+    message = f"Recording ID: {recording_ID}, Total bytes: {total_bytes}, Number of packets: {num_packets}"
+    print(message) 
+
+    # Send acknowledgement 
+    tcp_connection.sendall(b"HEADER RECEIVED\n")
+
+    return recording_ID, total_bytes, num_packets
+
+
+# Function: receive the packet headers and packets from the client; write to a file -----------------------
+def receive_packets(tcp_connection, file_path, recording_ID, total_bytes, num_packets):
+
+    bytes_received = 0
+
+    with open(file_path, 'wb') as audio_file: 
+
+        for expected_packet_ID in range(num_packets): 
+
+            # receive the packet header 
+            header = receive_exact(tcp_connection, PACKET_HEADER_SIZE)
+            received_recording_ID, packet_ID, payload_size = struct.unpack(PACKET_HEADER_FORMAT, header)
+
+            # validate the packet header
+            if received_recording_ID != recording_ID: 
+                raise ValueError("Incorrect recording ID")
+            
+            if packet_ID != expected_packet_ID: 
+                raise ValueError("Unexpected packet ID")
+            
+            if not (0 < payload_size <= MAX_PACKET_SIZE): 
+                raise ValueError("Payload size is outside of boundaries")
+            
+            if bytes_received + payload_size > total_bytes: 
+                raise ValueError("Received too many bytes")
+
+            # receive the exact audio payload 
+            packet = receive_exact(tcp_connection, payload_size)
+            bytes_received += payload_size
+
+            # write to local storage 
+            audio_file.write(packet)
+
+            print(f"Received packet {packet_ID}: {payload_size} bytes")
+
+
+    # validate total recording size
+    if bytes_received != total_bytes: 
+        raise ValueError("Recording size does not match header")
+
+    print(f"Successfully received recording {recording_ID}: {bytes_received} bytes")
+    
+
+
+
+# Function: main server pipeline to receive the recording header, packets, and termination event
+def handle_communication(tcp_connection): 
+    
     try: 
-        client_socket, addr = advertise_server(server_socket)
-        receive_header(client_socket)
+        #1. Receive the recording header 
+        recording_ID, total_bytes, num_packets = receive_recording_header(tcp_connection)
 
-        # data_transfer_to_client(client_socket, data_queue)
+        #2. Prepare the output file/array 
+        file_path = f"received_audio/recording_{recording_ID}.bin"
+
+        #3. Receive all audio packet headers and packets  
+        receive_packets(tcp_connection, file_path, recording_ID, total_bytes, num_packets)
+
+        #4. Wait for client to terminate transfer 
+        command = receive_message(tcp_connection)
+
+        if command != "CLIENT: TRANSFER COMPLETE": 
+            raise ValueError("Invalid transfer completion message")
+
+        #5 Acknowledge successful transfer
+        tcp_connection.sendall(b"SERVER: TRANSFER COMPLETE ACKNOWLEDGED\n")
+        print("SERVER: Recording transfer complete")
+
     except Exception as e: 
-        print("Server error: ", e)
+        print("Transfer error:", e)
+    
+    finally: 
+        tcp_connection.close()
+        print("Client disconnected")
+
+
+
+
+
+def main(): 
+    # Setup the server and start advertising for clients 
+    server_socket = setup_server()
+
+    # Once client has been connected, wait for messages 
+    while True:
+        try: 
+            client_socket, addr = advertise_server(server_socket)
+            handle_communication(client_socket)
+
+        except Exception as e: 
+            print("Server error: ", e)
+
+if __name__ == "__main__": 
+    main()

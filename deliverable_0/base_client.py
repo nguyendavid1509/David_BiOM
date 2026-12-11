@@ -3,12 +3,20 @@
 import socket
 import struct
 
-from build_packets import simulate_audio_packets, PACKET_SIZE
-from settings import HEADER_FORMAT, HEADER_SIZE, SERVER_IP, SERVER_PORT
+from build_packets import simulate_audio_packets
+from settings import (
+    MAX_PACKET_SIZE, 
+    RECORDING_HEADER_FORMAT, 
+    RECORDING_HEADER_SIZE, 
+    PACKET_HEADER_FORMAT, 
+    PACKET_HEADER_SIZE, 
+    SERVER_IP, 
+    SERVER_PORT
+)
 
 
 
-# create the audio packets to be sent to the server
+# Function: create audio packets from WAV file -------------------------------------------
 def create_audio_packets():
     packets, total_bytes = simulate_audio_packets(plot=True)
     num_packets = len(packets)
@@ -17,63 +25,131 @@ def create_audio_packets():
     return packets, total_bytes, num_packets
 
 
-# send header and wait for acknowledgement from the server 
-def send_header(tcp_connection, total_bytes, num_packets):
-    
-    # construct the header with the total bytes and number of packets
-    header = struct.pack(HEADER_FORMAT, 
-                         total_bytes,       # automatically formats as 4-bytes unsigned integer
-                         num_packets)
-    print(header)
-    
-    tcp_connection.sendall(header)
 
-
-
-
-
-
-# ------------------------- connecting the client to the server -----------------------------------------
+# Function: connect the client to the server ---------------------------------------------
 # output: communication access to the server (main TCP connection)  
 def connect_to_server(): 
     tcp_connection = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
     tcp_connection.connect((SERVER_IP, SERVER_PORT))
-
     print("Connected to", SERVER_IP)
+
     return tcp_connection 
 
 
-# # ------------------------- data handling before transmitting to the server -----------------------------
-# # input: the main TCP connection (connection to the server)
-# def data_transfer_to_server(tcp_connection):
 
-#     # TO BE REPLACED WITH AUDIOMOTH DATA BYTE PACKETS
-#     # Transmit the headers and data packets to the server
+# Function: receive messages from the server (for acknowledgement) -------------------------------------
+def receive_message(tcp_connection):
+    message = b''
 
-#     for data in data_packets:
-#         print("Sending data: ", data)
-#         print("Data length: ", len(data))
-#         tcp_connection.sendall(data)     # send byte packets 
+    while not message.endswith(b'\n'): 
+        chunk = tcp_connection.recv(1)
 
-#     # TO BE PLACED IN HEADER 
-#     # return sum(len(d) for d in data_packets), len(data_packets)  # return total bytes sent and number of packets sent
+        if not chunk: 
+            raise ConnectionError("Error: Header not acknowledged, server disconnected") 
+        
+        message += chunk 
+
+    return message.decode().strip()
 
 
-# Connect to host 
-tcp_conn = connect_to_server()
+# Function: send recording header and wait for acknowledgement from the server --------------------------
+def send_recording_header(tcp_connection, recording_ID, total_bytes, num_packets):
+    
+    # Construct the header information for the 30-min recording  
+    header = struct.pack(RECORDING_HEADER_FORMAT, 
+                         recording_ID, 
+                         total_bytes, 
+                         num_packets
+                         )
+    print(header)
 
-# Create the audio packets and send the header to the server
-packets, total_bytes, num_packets = create_audio_packets()
+    # send the header information to esrver 
+    tcp_connection.sendall(header)
+    print("Recording header sent")
 
-# Wait for user input and transmit messages 
-while True:
-    # send data from the client to server
-    # data_transfer_to_server(tcp_conn)
-    send_header(tcp_conn, total_bytes, num_packets)
+    # Await reply/acknowledgement from the server before transmitting 
+    reply = receive_message(tcp_connection)
 
-    # Termination sequence 
-    reply = tcp_conn.recv(1024).decode()
-    print("Server response: ", reply)
-    if reply == "header received": 
-        break
+    if reply != "HEADER RECEIVED": 
+        raise RuntimeError(f"Unexpected server response: {reply}")
 
+    print("Server acknowledged recording header")
+
+
+
+# Send the raw audio bytes for the packet  
+def send_packets(tcp_connection, packets, recording_ID): 
+
+    # loop through each of the packets 
+    for packet_ID, packet in enumerate(packets):
+
+        # create each packet header 
+        payload_size = len(packet)
+
+        if payload_size > MAX_PACKET_SIZE: 
+            raise ValueError("Packet exceeds maximum packet size!")
+
+        packet_header = struct.pack(
+            PACKET_HEADER_FORMAT, 
+            recording_ID, 
+            packet_ID, 
+            payload_size
+        )
+
+        # send the packet header  
+        tcp_connection.sendall(packet_header)
+        
+        # send the corresponding packet/payload
+        tcp_connection.sendall(packet)
+
+        print(f"Sent packet {packet_ID}: {payload_size} bytes") 
+
+
+
+# Function: tell the server that all packets have been transmitted ------------------------------
+def terminate_transfer(tcp_connection): 
+    
+    # Tell the server that all packets have been transmitted 
+    tcp_connection.sendall(b"CLIENT: TRANSFER COMPLETE\n")
+
+    # Wait for server acknowledgement 
+    reply = receive_message(tcp_connection)
+
+    if reply != "SERVER: TRANSFER COMPLETE ACKNOWLEDGED": 
+        raise RuntimeError(f"Unexpected server response: {reply}")
+    
+    print("CLIENT: Recording transfer complete")
+
+
+
+
+
+def main(): 
+
+    # Connect to host 
+    tcp_conn = connect_to_server()
+
+    try: 
+
+        # Create the audio packets and send the header to the server
+        packets, total_bytes, num_packets = create_audio_packets()
+        recording_ID = 1        # temporary ID for testing 
+
+        #1. send recording header and wait for server acknowledgement 
+        send_recording_header(tcp_conn, recording_ID, total_bytes, num_packets)
+
+        #2. send individual audio packets 
+        send_packets(tcp_conn, packets, recording_ID)
+
+        #4. send transfer complete message
+        terminate_transfer(tcp_conn)
+
+        #5. wait for server final acknowledgement 
+
+    finally: 
+        tcp_conn.close()
+        print("Client connection closed")
+
+
+if __name__ == "__main__": 
+    main()

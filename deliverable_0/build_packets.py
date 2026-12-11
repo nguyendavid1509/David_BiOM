@@ -1,7 +1,7 @@
 import wave
 import numpy as np
 import matplotlib.pyplot as plt
-from settings import SAMPLE_FREQUENCY, PACKET_SIZE
+from settings import SAMPLE_FREQUENCY, MAX_PACKET_SIZE
 
 
 
@@ -43,6 +43,7 @@ def simulate_audio_packets(plot=False):
 
 
     # splitting the combined audio file into packets 
-    packets = [combined_audio[i:i + PACKET_SIZE] for i in range(0, len(combined_audio), PACKET_SIZE)]
+    packets = [combined_audio[i:i + MAX_PACKET_SIZE] for i in range(0, len(combined_audio), MAX_PACKET_SIZE)]
+    
     return packets, len(combined_audio)
 
