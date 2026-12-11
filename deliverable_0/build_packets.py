@@ -38,6 +38,7 @@ def simulate_audio_packets(plot=False):
         plt.ylabel("Amplitude")
         plt.title("Combined audio")
         plt.plot(time, combined_array)
+        plt.grid()
         plt.tight_layout()
         plt.show()
 

@@ -2,6 +2,7 @@
 
 import socket
 import struct 
+import os
 
 from settings import (
     MAX_PACKET_SIZE, 
@@ -12,9 +13,12 @@ from settings import (
     SERVER_IP, 
     SERVER_PORT
 )
+
+# Create the directory to store audio 
+os.makedirs("received_audio", exist_ok=True)
+
 # ------------------------- setting up the socket -----------------------------------------
 host = ''       # can be set empty to listen to any client 
-
 
 
 # Function: setup server and bind to the port ----------------------------------------------

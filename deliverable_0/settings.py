@@ -1,7 +1,7 @@
 import struct
 
 SAMPLE_FREQUENCY = 48000
-MAX_PACKET_SIZE = 1024
+MAX_PACKET_SIZE = 8192
 
 
 # Server IP and Port ----------------------------------------------------------------------------------

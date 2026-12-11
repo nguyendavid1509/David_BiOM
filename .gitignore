@@ -1,2 +1,6 @@
 # Virtual environments 
 task7_venv/ 
+
+
+# Recordings should be on the Pi 4 (server). Only recording_1.bin here for feature validation
+*.bin
